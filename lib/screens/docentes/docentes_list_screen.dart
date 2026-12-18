@@ -3,7 +3,10 @@ import '../../data/docente_dao.dart';
 import '../../models/docente.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/ui_widgets.dart';
+import '../papelera/papelera_screen.dart';
 import 'docente_form_screen.dart';
+
+enum OrdenDocentes { az, za }
 
 class DocentesListScreen extends StatefulWidget {
   const DocentesListScreen({super.key});
@@ -19,6 +22,9 @@ class _DocentesListScreenState extends State<DocentesListScreen> {
   List<Docente> _lista = [];
   bool _cargando = true;
 
+  // Nuevo: orden actual
+  OrdenDocentes _ordenActual = OrdenDocentes.az;
+
   @override
   void initState() {
     super.initState();
@@ -28,7 +34,20 @@ class _DocentesListScreenState extends State<DocentesListScreen> {
   Future<void> _cargar() async {
     try {
       setState(() => _cargando = true);
-      final data = await _dao.obtenerDocentes(filtro: _buscarCtrl.text.trim());
+
+      List<Docente> data = await _dao.obtenerDocentes(
+        filtro: _buscarCtrl.text.trim(),
+      );
+
+      // --- ORDENAMIENTO ---
+      data.sort(
+        (a, b) => a.nombre.toLowerCase().compareTo(b.nombre.toLowerCase()),
+      );
+
+      if (_ordenActual == OrdenDocentes.za) {
+        data = data.reversed.toList();
+      }
+
       setState(() {
         _lista = data;
         _cargando = false;
@@ -79,6 +98,7 @@ class _DocentesListScreenState extends State<DocentesListScreen> {
         ],
       ),
     );
+
     if (confirmar == true) {
       await _dao.eliminarLogico(d.id!);
       _cargar();
@@ -113,15 +133,58 @@ class _DocentesListScreenState extends State<DocentesListScreen> {
             encabezadoGradiente(
               "Docentes",
               conBack: true,
-              onBack: () {
-                Navigator.pop(context);
-              },
+              onBack: () => Navigator.pop(context),
             ),
+
+            // --- FILTROS + PAPELERA ---
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  // Filtro A-Z / Z-A
+                  PopupMenuButton<OrdenDocentes>(
+                    icon: const Icon(Icons.sort, color: AppColores.primario),
+                    onSelected: (v) {
+                      setState(() => _ordenActual = v);
+                      _cargar();
+                    },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(
+                        value: OrdenDocentes.az,
+                        child: Text("Ordenar A → Z"),
+                      ),
+                      PopupMenuItem(
+                        value: OrdenDocentes.za,
+                        child: Text("Ordenar Z → A"),
+                      ),
+                    ],
+                  ),
+
+                  // Botón Papelera
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline),
+                    color: AppColores.peligro,
+                    tooltip: "Papelera",
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const PapeleraScreen(),
+                        ),
+                      ).then((_) => _cargar());
+                    },
+                  ),
+                ],
+              ),
+            ),
+
             barraBusqueda(
               controlador: _buscarCtrl,
               onChanged: (_) => _cargar(),
               hint: "Buscar por código o nombre",
             ),
+
             Expanded(
               child: _cargando
                   ? const Center(child: CircularProgressIndicator())
@@ -165,6 +228,7 @@ class _DocentesListScreenState extends State<DocentesListScreen> {
               ),
             ],
           ),
+
           const SizedBox(height: 8),
           Text("Código: ${d.codigo}", style: AppTextStyles.textoSecundario),
           Text(
@@ -179,7 +243,9 @@ class _DocentesListScreenState extends State<DocentesListScreen> {
             "Departamento: ${d.departamentoCodigo}",
             style: AppTextStyles.textoSecundario,
           ),
+
           const SizedBox(height: 14),
+
           Row(
             children: [
               botonAccion("Modificar", AppColores.primario, () => _editar(d)),
@@ -193,6 +259,7 @@ class _DocentesListScreenState extends State<DocentesListScreen> {
               botonAccion("Eliminar", AppColores.peligro, () => _eliminar(d)),
             ],
           ),
+
           const SizedBox(height: 6),
           TextButton.icon(
             onPressed: () {},

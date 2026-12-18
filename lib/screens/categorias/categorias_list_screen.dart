@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 import '../../data/categoria_dao.dart';
 import '../../models/categoria.dart';
+
+// NUEVOS IMPORTS DE DISEÑO
+import '../../theme/app_theme.dart';
+import '../../widgets/ui_widgets.dart';
+
 import 'categoria_form_screen.dart';
 
 class CategoriasListScreen extends StatefulWidget {
@@ -17,6 +22,9 @@ class _CategoriasListScreenState extends State<CategoriasListScreen> {
   List<Categoria> _categorias = [];
   bool _cargando = true;
 
+  // NUEVO: estado de orden actual
+  OrdenLista _ordenActual = OrdenLista.az;
+
   @override
   void initState() {
     super.initState();
@@ -27,17 +35,27 @@ class _CategoriasListScreenState extends State<CategoriasListScreen> {
     try {
       setState(() => _cargando = true);
 
-      final data = await _dao.obtenerCategorias(
+      List<Categoria> data = await _dao.obtenerCategorias(
         filtro: _buscarCtrl.text.trim(),
       );
+
+      // Orden A-Z por nombre
+      data.sort(
+        (a, b) => a.nombre.toLowerCase().compareTo(b.nombre.toLowerCase()),
+      );
+
+      // Si es Z-A (orden invertido)
+      if (_ordenActual == OrdenLista.za) {
+        data = data.reversed.toList();
+      }
 
       setState(() {
         _categorias = data;
         _cargando = false;
       });
     } catch (e) {
+      debugPrint("ERROR cargando categorías: $e");
       setState(() => _cargando = false);
-      debugPrint("Error cargando categorías: $e");
     }
   }
 
@@ -91,32 +109,66 @@ class _CategoriasListScreenState extends State<CategoriasListScreen> {
   Color _colorEstado(String estado) {
     switch (estado) {
       case 'A':
-        return const Color(0xFF0A6DFF);
+        return AppColores.primario;
       case 'I':
-        return Colors.grey;
+        return AppColores.inactivo;
       case '*':
-        return Colors.red;
+        return AppColores.peligro;
       default:
         return Colors.black;
     }
   }
 
+  // TODO: cuando tengamos la pantalla de Papelera Global,
+  // aquí haremos el Navigator.push hacia ella.
+  void _abrirPapelera() {
+    // Ejemplo futuro:
+    // final ok = await Navigator.push(
+    //   context,
+    //   MaterialPageRoute(builder: (_) => const TrashScreen()),
+    // );
+    // if (ok == true) _cargarCategorias();
+    debugPrint("Papelera presionada (pendiente implementación)");
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white, // ← IMPORTANTE
+      backgroundColor: AppColores.fondo,
       floatingActionButton: FloatingActionButton(
-        backgroundColor: const Color(0xFF0A6DFF),
+        backgroundColor: AppColores.primario,
         onPressed: _nuevo,
         child: const Icon(Icons.add),
       ),
       body: SafeArea(
         child: Column(
           children: [
-            _header(),
-            const SizedBox(height: 12),
-            _searchBar(),
-            const SizedBox(height: 12),
+            encabezadoGradiente(
+              "Categorías de Docentes",
+              conBack: true,
+              onBack: () => Navigator.pop(context),
+            ),
+
+            // BUSCADOR
+            barraBusqueda(
+              controlador: _buscarCtrl,
+              onChanged: (_) => _cargarCategorias(),
+              hint: "Buscar categoría por código o nombre",
+            ),
+
+            // FILTROS + PAPELERA
+            filaFiltrosYPapelera(
+              ordenActual: _ordenActual,
+              onOrdenChanged: (nuevoOrden) {
+                setState(() {
+                  _ordenActual = nuevoOrden;
+                });
+                _cargarCategorias();
+              },
+              onTapPapelera: _abrirPapelera,
+            ),
+
+            // LISTA
             Expanded(
               child: _cargando
                   ? const Center(child: CircularProgressIndicator())
@@ -128,7 +180,10 @@ class _CategoriasListScreenState extends State<CategoriasListScreen> {
                       ),
                     )
                   : ListView.builder(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
                       itemCount: _categorias.length,
                       itemBuilder: (_, i) => _categoriaCard(_categorias[i]),
                     ),
@@ -139,91 +194,14 @@ class _CategoriasListScreenState extends State<CategoriasListScreen> {
     );
   }
 
-  Widget _header() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 16),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Color(0xFF0A6DFF), Color(0xFF1FA0FF)],
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-        ),
-      ),
-      child: Row(
-        children: [
-          GestureDetector(
-            onTap: () => Navigator.pop(context),
-            child: const Icon(Icons.arrow_back, color: Colors.white, size: 26),
-          ),
-          const Spacer(),
-          const Text(
-            "Categorias de Docentes",
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 21,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const Spacer(flex: 2),
-        ],
-      ),
-    );
-  }
-
-  Widget _searchBar() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(25),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.12),
-              blurRadius: 6,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        child: TextField(
-          controller: _buscarCtrl,
-          onChanged: (v) => _cargarCategorias(),
-          decoration: const InputDecoration(
-            prefixIcon: Icon(Icons.search),
-            hintText: "Buscar categoría por código o nombre",
-            border: InputBorder.none,
-            contentPadding: EdgeInsets.symmetric(vertical: 12),
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _categoriaCard(Categoria c) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF3F3F3),
-        borderRadius: BorderRadius.circular(18),
-      ),
+    return cardBase(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Expanded(
-                child: Text(
-                  c.nombre,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    color: Color(0xFF00A5A5),
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
+              Expanded(child: Text(c.nombre, style: AppTextStyles.tituloCard)),
               CircleAvatar(
                 radius: 18,
                 backgroundColor: _colorEstado(c.estado),
@@ -234,39 +212,24 @@ class _CategoriasListScreenState extends State<CategoriasListScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          Text(
-            "Código: ${c.codigo}",
-            style: TextStyle(color: Colors.grey.shade700),
-          ),
+          const SizedBox(height: 8),
+          Text("Código: ${c.codigo}", style: AppTextStyles.textoSecundario),
           const SizedBox(height: 14),
           Row(
             children: [
-              _btn("Modificar", const Color(0xFF0A6DFF), () => _editar(c)),
+              botonAccion("Modificar", AppColores.primario, () => _editar(c)),
               const SizedBox(width: 8),
-              _btn(
+              botonAccion(
                 c.estado == 'A' ? "Inactivar" : "Reactivar",
-                Colors.grey.shade700,
+                AppColores.inactivo,
                 () => _cambiarEstado(c),
               ),
               const SizedBox(width: 8),
-              _btn("Eliminar", Colors.red.shade700, () => _eliminar(c)),
+              botonAccion("Eliminar", AppColores.peligro, () => _eliminar(c)),
             ],
           ),
         ],
       ),
-    );
-  }
-
-  Widget _btn(String text, Color color, VoidCallback onTap) {
-    return ElevatedButton(
-      style: ElevatedButton.styleFrom(
-        backgroundColor: color,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      ),
-      onPressed: onTap,
-      child: Text(text, style: const TextStyle(fontSize: 12)),
     );
   }
 }

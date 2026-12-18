@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
+/// Enum para manejar el orden de las listas (A-Z / Z-A)
+enum OrdenLista { az, za }
+
 Widget encabezadoGradiente(
   String titulo, {
   bool conBack = false,
@@ -66,6 +69,83 @@ Widget barraBusqueda({
           contentPadding: const EdgeInsets.symmetric(vertical: 14),
         ),
       ),
+    ),
+  );
+}
+
+/// Fila con:
+/// - Izquierda: filtro de orden (A-Z / Z-A)
+/// - Derecha: icono de papelera
+Widget filaFiltrosYPapelera({
+  required OrdenLista ordenActual,
+  required ValueChanged<OrdenLista> onOrdenChanged,
+  required VoidCallback onTapPapelera,
+}) {
+  return Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+    child: Row(
+      children: [
+        // Filtro A-Z / Z-A
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.05),
+                blurRadius: 6,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.sort, size: 18, color: AppColores.primario),
+              const SizedBox(width: 6),
+              const Text("Ordenar:", style: AppTextStyles.textoFiltro),
+              const SizedBox(width: 6),
+              DropdownButton<OrdenLista>(
+                value: ordenActual,
+                underline: const SizedBox(),
+                style: AppTextStyles.textoFiltro,
+                items: const [
+                  DropdownMenuItem(value: OrdenLista.az, child: Text("A - Z")),
+                  DropdownMenuItem(value: OrdenLista.za, child: Text("Z - A")),
+                ],
+                onChanged: (nuevo) {
+                  if (nuevo != null) onOrdenChanged(nuevo);
+                },
+              ),
+            ],
+          ),
+        ),
+        const Spacer(),
+        // Icono de papelera
+        InkWell(
+          onTap: onTapPapelera,
+          borderRadius: BorderRadius.circular(24),
+          child: Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.08),
+                  blurRadius: 6,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            child: const Icon(
+              Icons.delete_outline,
+              color: AppColores.peligro,
+              size: 22,
+            ),
+          ),
+        ),
+      ],
     ),
   );
 }

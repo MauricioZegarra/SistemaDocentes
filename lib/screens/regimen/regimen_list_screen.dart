@@ -1,7 +1,15 @@
 import 'package:flutter/material.dart';
 import '../../data/regimen_dao.dart';
 import '../../models/regimen.dart';
+
+// Importar diseño
+import '../../theme/app_theme.dart';
+import '../../widgets/ui_widgets.dart';
+
+import '../papelera/papelera_screen.dart';
 import 'regimen_form_screen.dart';
+
+enum OrdenRegimen { az, za }
 
 class RegimenListScreen extends StatefulWidget {
   const RegimenListScreen({super.key});
@@ -17,34 +25,40 @@ class _RegimenListScreenState extends State<RegimenListScreen> {
   List<Regimen> _regimenes = [];
   bool _cargando = true;
 
+  // Nuevo: orden seleccionado
+  OrdenRegimen _ordenActual = OrdenRegimen.az;
+
   @override
   void initState() {
     super.initState();
     _cargarRegimenes();
   }
 
-  // ===========================
-  // CARGA DE DATOS
-  // ===========================
   Future<void> _cargarRegimenes() async {
     try {
       setState(() => _cargando = true);
 
-      final data = await _dao.obtener(filtro: _buscarCtrl.text.trim());
+      List<Regimen> data = await _dao.obtener(filtro: _buscarCtrl.text.trim());
+
+      // Orden alfabético
+      data.sort(
+        (a, b) => a.nombre.toLowerCase().compareTo(b.nombre.toLowerCase()),
+      );
+
+      if (_ordenActual == OrdenRegimen.za) {
+        data = data.reversed.toList();
+      }
 
       setState(() {
         _regimenes = data;
         _cargando = false;
       });
     } catch (e) {
-      debugPrint("ERROR cargando régimen: $e");
+      debugPrint("ERROR cargando regímenes: $e");
       setState(() => _cargando = false);
     }
   }
 
-  // ===========================
-  // ACCIONES CRUD
-  // ===========================
   Future<void> _nuevo() async {
     final ok = await Navigator.push(
       context,
@@ -62,8 +76,8 @@ class _RegimenListScreenState extends State<RegimenListScreen> {
   }
 
   Future<void> _cambiarEstado(Regimen r) async {
-    final nuevoEstado = r.estado == 'A' ? 'I' : 'A';
-    await _dao.cambiarEstado(r.id!, nuevoEstado);
+    final nuevo = r.estado == 'A' ? 'I' : 'A';
+    await _dao.cambiarEstado(r.id!, nuevo);
     _cargarRegimenes();
   }
 
@@ -72,7 +86,7 @@ class _RegimenListScreenState extends State<RegimenListScreen> {
       context: context,
       builder: (_) => AlertDialog(
         title: const Text("Eliminar Régimen"),
-        content: Text("¿Marcar como eliminado a '${r.nombre}'?"),
+        content: Text("¿Marcar como eliminado (*) a '${r.nombre}'?"),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -92,17 +106,14 @@ class _RegimenListScreenState extends State<RegimenListScreen> {
     }
   }
 
-  // ===========================
-  // UI
-  // ===========================
   Color _colorEstado(String e) {
     switch (e) {
       case 'A':
-        return const Color(0xFF0A6DFF);
+        return AppColores.primario;
       case 'I':
-        return Colors.grey;
+        return AppColores.inactivo;
       case '*':
-        return Colors.red;
+        return AppColores.peligro;
       default:
         return Colors.black;
     }
@@ -111,19 +122,69 @@ class _RegimenListScreenState extends State<RegimenListScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white, // ← FIX CRÍTICO
+      backgroundColor: AppColores.fondo,
+
       floatingActionButton: FloatingActionButton(
-        backgroundColor: const Color(0xFF0A6DFF),
+        backgroundColor: AppColores.primario,
         onPressed: _nuevo,
-        child: const Icon(Icons.add),
+        child: const Icon(Icons.add, size: 30),
       ),
+
       body: SafeArea(
         child: Column(
           children: [
-            _header(),
-            const SizedBox(height: 10),
-            _searchBar(),
-            const SizedBox(height: 10),
+            encabezadoGradiente(
+              "Régimen de Docentes",
+              conBack: true,
+              onBack: () => Navigator.pop(context),
+            ),
+
+            // FILTROS + PAPELERA
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  PopupMenuButton<OrdenRegimen>(
+                    icon: const Icon(Icons.sort, color: AppColores.primario),
+                    onSelected: (v) {
+                      setState(() => _ordenActual = v);
+                      _cargarRegimenes();
+                    },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(
+                        value: OrdenRegimen.az,
+                        child: Text("Ordenar A → Z"),
+                      ),
+                      PopupMenuItem(
+                        value: OrdenRegimen.za,
+                        child: Text("Ordenar Z → A"),
+                      ),
+                    ],
+                  ),
+
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline),
+                    color: AppColores.peligro,
+                    tooltip: "Papelera",
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const PapeleraScreen(),
+                        ),
+                      ).then((_) => _cargarRegimenes());
+                    },
+                  ),
+                ],
+              ),
+            ),
+
+            barraBusqueda(
+              controlador: _buscarCtrl,
+              onChanged: (_) => _cargarRegimenes(),
+              hint: "Buscar régimen por código o nombre",
+            ),
 
             Expanded(
               child: _cargando
@@ -136,9 +197,12 @@ class _RegimenListScreenState extends State<RegimenListScreen> {
                       ),
                     )
                   : ListView.builder(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 10,
+                      ),
                       itemCount: _regimenes.length,
-                      itemBuilder: (_, i) => _card(_regimenes[i]),
+                      itemBuilder: (_, i) => _cardRegimen(_regimenes[i]),
                     ),
             ),
           ],
@@ -147,91 +211,14 @@ class _RegimenListScreenState extends State<RegimenListScreen> {
     );
   }
 
-  Widget _header() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 14),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Color(0xFF0A6DFF), Color(0xFF1FA0FF)],
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-        ),
-      ),
-      child: Row(
-        children: [
-          GestureDetector(
-            onTap: () => Navigator.pop(context),
-            child: const Icon(Icons.arrow_back, color: Colors.white, size: 26),
-          ),
-          const Spacer(),
-          const Text(
-            "Régimen de Docentes",
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 21,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const Spacer(flex: 2),
-        ],
-      ),
-    );
-  }
-
-  Widget _searchBar() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(25),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.12),
-              blurRadius: 6,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        child: TextField(
-          controller: _buscarCtrl,
-          onChanged: (v) => _cargarRegimenes(),
-          decoration: const InputDecoration(
-            prefixIcon: Icon(Icons.search),
-            hintText: "Buscar por código o nombre",
-            border: InputBorder.none,
-            contentPadding: EdgeInsets.symmetric(vertical: 12),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _card(Regimen r) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF3F3F3),
-        borderRadius: BorderRadius.circular(18),
-      ),
+  Widget _cardRegimen(Regimen r) {
+    return cardBase(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Expanded(
-                child: Text(
-                  r.nombre,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    color: Color(0xFF00A5A5),
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
+              Expanded(child: Text(r.nombre, style: AppTextStyles.tituloCard)),
               CircleAvatar(
                 radius: 18,
                 backgroundColor: _colorEstado(r.estado),
@@ -243,44 +230,25 @@ class _RegimenListScreenState extends State<RegimenListScreen> {
             ],
           ),
 
-          const SizedBox(height: 6),
-          Text(
-            "Código: ${r.codigo}",
-            style: TextStyle(color: Colors.grey.shade700),
-          ),
+          const SizedBox(height: 8),
+          Text("Código: ${r.codigo}", style: AppTextStyles.textoSecundario),
 
           const SizedBox(height: 14),
 
           Row(
             children: [
-              _btn("Modificar", const Color(0xFF0A6DFF), () => _editar(r)),
-              const SizedBox(width: 6),
-              _btn(
+              botonAccion("Modificar", AppColores.primario, () => _editar(r)),
+              const SizedBox(width: 8),
+              botonAccion(
                 r.estado == 'A' ? "Inactivar" : "Reactivar",
-                Colors.grey.shade700,
+                AppColores.inactivo,
                 () => _cambiarEstado(r),
               ),
-              const SizedBox(width: 6),
-              _btn("Eliminar", Colors.red.shade700, () => _eliminar(r)),
+              const SizedBox(width: 8),
+              botonAccion("Eliminar", AppColores.peligro, () => _eliminar(r)),
             ],
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _btn(String text, Color color, VoidCallback action) {
-    return Expanded(
-      child: ElevatedButton(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: color,
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-        ),
-        onPressed: action,
-        child: Text(text, style: const TextStyle(fontSize: 13)),
       ),
     );
   }

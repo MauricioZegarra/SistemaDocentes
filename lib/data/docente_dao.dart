@@ -80,4 +80,15 @@ class DocenteDao {
     if (result.isNotEmpty) return Docente.fromMap(result.first);
     return null;
   }
+
+  Future<List<Docente>> obtenerEliminados() async {
+    final db = await _db;
+    final result = await db.query(
+      'docentes',
+      where: "estado = '*'",
+      orderBy: 'nombre COLLATE NOCASE',
+    );
+
+    return result.map((e) => Docente.fromMap(e)).toList();
+  }
 }

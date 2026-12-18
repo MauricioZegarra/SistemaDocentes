@@ -97,4 +97,15 @@ class DepartamentoDao {
 
     return result.map((e) => Departamento.fromMap(e)).toList();
   }
+
+  Future<List<Departamento>> obtenerEliminados() async {
+    final db = await _db;
+    final result = await db.query(
+      'departamentos',
+      where: "estado = '*'",
+      orderBy: 'nombre COLLATE NOCASE',
+    );
+
+    return result.map((e) => Departamento.fromMap(e)).toList();
+  }
 }

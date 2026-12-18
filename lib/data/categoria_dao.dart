@@ -113,4 +113,14 @@ class CategoriaDao {
 
     return null;
   }
+
+  Future<List<Categoria>> obtenerEliminados() async {
+    final db = await _db;
+    final result = await db.query(
+      'categorias',
+      where: "estado = '*'",
+      orderBy: 'nombre COLLATE NOCASE',
+    );
+    return result.map((e) => Categoria.fromMap(e)).toList();
+  }
 }

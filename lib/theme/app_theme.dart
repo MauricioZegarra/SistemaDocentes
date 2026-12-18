@@ -28,6 +28,12 @@ class AppTextStyles {
     fontSize: 14,
     color: AppColores.textoSecundario,
   );
+
+  static const textoFiltro = TextStyle(
+    fontSize: 13,
+    color: AppColores.textoSecundario,
+    fontWeight: FontWeight.w500,
+  );
 }
 
 class AppTheme {

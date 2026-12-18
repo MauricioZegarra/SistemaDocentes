@@ -88,4 +88,14 @@ class RegimenDao {
 
     return result.map((e) => Regimen.fromMap(e)).toList();
   }
+
+  Future<List<Regimen>> obtenerEliminados() async {
+    final db = await _db;
+    final result = await db.query(
+      'regimen',
+      where: "estado = '*'",
+      orderBy: 'nombre COLLATE NOCASE',
+    );
+    return result.map((e) => Regimen.fromMap(e)).toList();
+  }
 }

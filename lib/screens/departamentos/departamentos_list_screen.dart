@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../data/departamento_dao.dart';
 import '../../models/departamento.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/ui_widgets.dart';
+import '../papelera/papelera_screen.dart';
 import 'departamento_form_screen.dart';
 
 class DepartamentosListScreen extends StatefulWidget {
@@ -18,6 +21,9 @@ class _DepartamentosListScreenState extends State<DepartamentosListScreen> {
   List<Departamento> _departamentos = [];
   bool _cargando = true;
 
+  // Nuevo: orden actual
+  OrdenLista _ordenActual = OrdenLista.az;
+
   @override
   void initState() {
     super.initState();
@@ -28,9 +34,17 @@ class _DepartamentosListScreenState extends State<DepartamentosListScreen> {
     try {
       setState(() => _cargando = true);
 
-      final data = await _dao.obtenerDepartamentos(
+      List<Departamento> data = await _dao.obtenerDepartamentos(
         filtro: _busquedaController.text.trim(),
       );
+
+      data.sort(
+        (a, b) => a.nombre.toLowerCase().compareTo(b.nombre.toLowerCase()),
+      );
+
+      if (_ordenActual == OrdenLista.za) {
+        data = data.reversed.toList();
+      }
 
       setState(() {
         _departamentos = data;
@@ -71,7 +85,9 @@ class _DepartamentosListScreenState extends State<DepartamentosListScreen> {
       context: context,
       builder: (_) => AlertDialog(
         title: const Text('Confirmar eliminación'),
-        content: Text('¿Eliminar (marcar *) el departamento "${d.nombre}"?'),
+        content: Text(
+          '¿Marcar como eliminado (*) el departamento "${d.nombre}"?',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -94,32 +110,60 @@ class _DepartamentosListScreenState extends State<DepartamentosListScreen> {
   Color _colorEstado(String estado) {
     switch (estado) {
       case 'A':
-        return const Color(0xFF0A6DFF);
+        return AppColores.primario;
       case 'I':
-        return Colors.grey;
+        return AppColores.inactivo;
       case '*':
-        return Colors.red;
+        return AppColores.peligro;
       default:
         return Colors.black;
     }
   }
 
+  void _abrirPapelera() async {
+    final ok = await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const PapeleraScreen()),
+    );
+    if (ok == true) _cargarDepartamentos();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white, // ← FIX CRÍTICO
+      backgroundColor: AppColores.fondo,
       floatingActionButton: FloatingActionButton(
-        backgroundColor: const Color(0xFF0A6DFF),
+        backgroundColor: AppColores.primario,
         onPressed: _nuevoDepartamento,
         child: const Icon(Icons.add, size: 32),
       ),
       body: SafeArea(
         child: Column(
           children: [
-            _header(),
-            const SizedBox(height: 10),
-            _searchField(),
-            const SizedBox(height: 10),
+            encabezadoGradiente(
+              "Departamentos Académicos",
+              conBack: true,
+              onBack: () => Navigator.pop(context),
+            ),
+
+            // 🔎 BUSCADOR
+            barraBusqueda(
+              controlador: _busquedaController,
+              onChanged: (_) => _cargarDepartamentos(),
+              hint: "Buscar por código o nombre",
+            ),
+
+            // 🧰 FILTROS + PAPELERA
+            filaFiltrosYPapelera(
+              ordenActual: _ordenActual,
+              onOrdenChanged: (nuevoOrden) {
+                setState(() => _ordenActual = nuevoOrden);
+                _cargarDepartamentos();
+              },
+              onTapPapelera: _abrirPapelera,
+            ),
+
+            // LISTA
             Expanded(
               child: _cargando
                   ? const Center(child: CircularProgressIndicator())
@@ -131,7 +175,10 @@ class _DepartamentosListScreenState extends State<DepartamentosListScreen> {
                       ),
                     )
                   : ListView.builder(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
                       itemCount: _departamentos.length,
                       itemBuilder: (_, i) =>
                           _departamentoCard(_departamentos[i]),
@@ -143,154 +190,59 @@ class _DepartamentosListScreenState extends State<DepartamentosListScreen> {
     );
   }
 
-  Widget _header() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-      width: double.infinity,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Color(0xFF0A6DFF), Color(0xFF1FA0FF)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-      ),
-      child: Row(
-        children: [
-          GestureDetector(
-            onTap: () => Navigator.pop(context),
-            child: const Icon(Icons.arrow_back, color: Colors.white, size: 26),
-          ),
-          const Spacer(),
-          const Text(
-            "Departamentos\nAcadémicos",
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 21,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const Spacer(flex: 2),
-        ],
-      ),
-    );
-  }
-
-  Widget _searchField() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(25),
-          boxShadow: [
-            BoxShadow(
-              blurRadius: 6,
-              color: Colors.black.withOpacity(0.15),
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        child: TextField(
-          controller: _busquedaController,
-          onChanged: (v) => _cargarDepartamentos(),
-          decoration: const InputDecoration(
-            prefixIcon: Icon(Icons.search),
-            hintText: "Buscar por código o nombre",
-            border: InputBorder.none,
-            contentPadding: EdgeInsets.symmetric(vertical: 14),
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _departamentoCard(Departamento d) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF3F3F3),
-        borderRadius: BorderRadius.circular(18),
-      ),
+    return cardBase(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Nombre + Estado
           Row(
             children: [
-              Expanded(
-                child: Text(
-                  d.nombre,
-                  style: const TextStyle(
-                    color: Color(0xFF00A5A5),
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
+              Expanded(child: Text(d.nombre, style: AppTextStyles.tituloCard)),
               CircleAvatar(
                 radius: 18,
                 backgroundColor: _colorEstado(d.estado),
                 child: Text(
                   d.estado,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: const TextStyle(color: Colors.white),
                 ),
               ),
             ],
           ),
 
-          const SizedBox(height: 5),
-          Text(
-            "Código: ${d.codigo}",
-            style: TextStyle(color: Colors.grey.shade700),
-          ),
+          const SizedBox(height: 8),
 
-          const SizedBox(height: 16),
+          Text("Código: ${d.codigo}", style: AppTextStyles.textoSecundario),
+
+          const SizedBox(height: 14),
 
           Row(
             children: [
-              _btn(
+              botonAccion(
                 "Modificar",
-                const Color(0xFF0A6DFF),
+                AppColores.primario,
                 () => _editarDepartamento(d),
               ),
               const SizedBox(width: 8),
-
-              _btn(
+              botonAccion(
                 d.estado == 'A' ? "Inactivar" : "Reactivar",
-                Colors.grey.shade700,
+                AppColores.inactivo,
                 () => _cambiarEstado(d),
               ),
               const SizedBox(width: 8),
-
-              _btn("Eliminar", Colors.red.shade700, () => _eliminar(d)),
+              botonAccion("Eliminar", AppColores.peligro, () => _eliminar(d)),
             ],
           ),
 
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
 
           TextButton.icon(
             onPressed: () {},
-            icon: const Icon(Icons.list_alt),
-            label: const Text("Detalles (lista de docentes)"),
+            icon: const Icon(Icons.info_outline),
+            label: const Text("Detalles"),
           ),
         ],
       ),
-    );
-  }
-
-  Widget _btn(String text, Color color, VoidCallback onTap) {
-    return ElevatedButton(
-      style: ElevatedButton.styleFrom(
-        backgroundColor: color,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      ),
-      onPressed: onTap,
-      child: Text(text, style: const TextStyle(fontSize: 12)),
     );
   }
 }

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import '../categorias/categorias_list_screen.dart';
 import '../departamentos/departamentos_list_screen.dart';
@@ -119,7 +121,7 @@ class GestionDocentesHome extends StatelessWidget {
       child: Row(
         children: [
           GestureDetector(
-            onTap: () => Navigator.pop(context),
+            onTap: () => Navigator,
             child: const Icon(Icons.arrow_back, color: Colors.white, size: 28),
           ),
           const Spacer(),
